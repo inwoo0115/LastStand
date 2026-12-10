@@ -124,6 +124,10 @@ protected:
 	// 히트박스 판정용 트레이스 채널 (기본 Hitscan). BP에서 변경 가능
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Weapon|Trace")
 	TEnumAsByte<ECollisionChannel> HitscanTraceChannel = ECC_GameTraceChannel1;
+
+	// 발사 궤적 디버그 라인(총구→착탄점) 멀티캐스트 표시. 빨강=명중, 초록=미명중
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Weapon|Debug")
+	bool bDrawFireLineDebug = false;
 	
 	UPROPERTY(Replicated)
 	float ShotGroupRadius;

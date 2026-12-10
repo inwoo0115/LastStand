@@ -259,9 +259,12 @@ void ALSWeaponHitscan::ServerRPCFire_Implementation(const FVector& TraceStart, c
 	Params.AddIgnoredActor(GetOwner());
 	const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, TraceStart, TraceEnd, ECC_Visibility, Params);
 
-	// 시각화: 총구 → 착탄점(또는 최대 사거리) 디버그 라인. 전 머신에서 각자 그림
+	// 시각화: 총구 → 착탄점(또는 최대 사거리) 디버그 라인. 플래그가 켜진 경우에만 전 머신에 전파
 	const FVector EndPoint = bHit ? Hit.ImpactPoint : TraceEnd;
-	MulticastRPCDrawFireLine(EndPoint, bHit);
+	if (bDrawFireLineDebug)
+	{
+		MulticastRPCDrawFireLine(EndPoint, bHit);
+	}
 
 	// 발사 이펙트 전파 (소유 클라 제외 나머지 머신)
 	MulticastRPCPlayFireEffects(bHit, Hit.ImpactPoint, bHit ? Hit.ImpactNormal : FVector::ZeroVector);
