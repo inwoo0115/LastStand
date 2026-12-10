@@ -105,9 +105,6 @@ void ULSEquipmentComponent::EquipItemFromInventory(FName ItemName)
 	// 장비 타입 체크
 	const EEquipmentType EquipType = ID->WeaponType;
 
-	UE_LOG(LogTemp, Warning, TEXT("EquipItemFromInventory WeaponType: %s"), *UEnum::GetValueAsString(EquipType));
-
-
 	// 이미 장착한 무기가 있을 경우 인벤토리로 이동
 	if (Equipments.Contains(EquipType))
 	{
@@ -369,8 +366,6 @@ void ULSEquipmentComponent::OnRepFocusEquipment(ALSWeaponBase* OldFocusEquipment
 
 void ULSEquipmentComponent::OnRepEquipments()
 {
-	UE_LOG(LogTemp, Log, TEXT("ULSEquipmentComponent::OnRepEquipments()"));
-
 	// Map 초기화
 	Equipments.Reset();
 
@@ -383,9 +378,7 @@ void ULSEquipmentComponent::OnRepEquipments()
 		}
 
 		const FWeaponData WeaponData = WB->GetWeaponData();
-		UE_LOG(LogTemp, Warning, TEXT("OnRepEquipments() WeaponType: %s"), *UEnum::GetValueAsString(WeaponData.WeaponType));
 
-		
 		// Map에 추가
 		Equipments.Add(WeaponData.WeaponType, Equipment);
 	}
@@ -442,8 +435,6 @@ const TMap<EEquipmentType, TObjectPtr<AActor>> ULSEquipmentComponent::GetEquipme
 
 void ULSEquipmentComponent::ServerRPCEquipItemFromInventory_Implementation(FName ItemName)
 {
-	UE_LOG(LogTemp, Log, TEXT("ULSEquipmentComponent: ServerRPCEquipItemFromInventory"));
-
 	EquipItemFromInventory(ItemName);
 }
 
