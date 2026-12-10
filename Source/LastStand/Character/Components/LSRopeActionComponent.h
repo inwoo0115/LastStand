@@ -72,6 +72,9 @@ protected:
 
 	void DrawDebugTarget(const FVector& Start, const FLSRopeTarget& Target) const;
 
+	// 타깃 인디케이터 갱신 (소유 클라 Tick). 현재는 임시 구 표시, 추후 UI로 교체
+	void UpdateTargetIndicator(const FLSRopeTarget& Target) const;
+
 	// 최대 사거리
 	UPROPERTY(EditAnywhere, Category = "Rope", meta = (ClampMin = "0.0"))
 	float MaxRange = 2000.0f;
@@ -98,6 +101,14 @@ protected:
 	// 스윙 앵커가 캐릭터보다 최소 이만큼 높아야 함
 	UPROPERTY(EditAnywhere, Category = "Rope|Swing", meta = (ClampMin = "0.0"))
 	float MinSwingHeight = 100.0f;
+
+	// 타깃 인디케이터 표시 (디버그 표시와 별개). 스윙=파랑, 점프=초록, 불가=빨강
+	UPROPERTY(EditAnywhere, Category = "Rope|Indicator")
+	bool bShowTargetIndicator = true;
+
+	// 인디케이터 구 반지름
+	UPROPERTY(EditAnywhere, Category = "Rope|Indicator", meta = (EditCondition = "bShowTargetIndicator", ClampMin = "0.0"))
+	float IndicatorRadius = 25.0f;
 
 	UPROPERTY(EditAnywhere, Category = "Rope|Debug")
 	bool bDrawDebug = true;

@@ -31,6 +31,9 @@ void ULSRopeActionComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	const FVector Direction = Character->GetControlRotation().Vector();
 	FindRopeTarget(Start, Direction, CurrentTarget);
 
+	// 타깃 인디케이터 (디버그 표시와 별개, 추후 UI 갱신 지점)
+	UpdateTargetIndicator(CurrentTarget);
+
 #if ENABLE_DRAW_DEBUG
 	if (bDrawDebug)
 	{
@@ -227,6 +230,26 @@ void ULSRopeActionComponent::DrawDebugTarget(const FVector& Start, const FLSRope
 			DrawDebugCapsule(World, Target.LandingLocation, Capsule->GetScaledCapsuleHalfHeight(), Capsule->GetScaledCapsuleRadius(), FQuat::Identity, Color, false, -1.0f, 0, 1.0f);
 		}
 	}
+#endif
+}
+
+void ULSRopeActionComponent::UpdateTargetIndicator(const FLSRopeTarget& Target) const
+{
+	if (!bShowTargetIndicator)
+	{
+		return;
+	}
+
+	// 로프가 걸리는 지점: 유효 타깃은 앵커, 불가면 스윕 도착 지점
+	const bool bValid = Target.Type != ELSRopeTargetType::None;
+	const FVector Location = bValid ? Target.AnchorPoint : Target.SweepEnd;
+
+	// TODO: UI 인디케이터로 교체 (현재 임시 구 표시)
+#if ENABLE_DRAW_DEBUG
+	const FColor Color =
+		Target.Type == ELSRopeTargetType::Swing ? FColor::Blue :
+		Target.Type == ELSRopeTargetType::Landing ? FColor::Green : FColor::Red;
+	DrawDebugSphere(GetWorld(), Location, IndicatorRadius, 16, Color, false, -1.0f, 0, 2.0f);
 #endif
 }
 
