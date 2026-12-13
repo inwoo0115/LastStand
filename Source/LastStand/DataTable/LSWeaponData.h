@@ -55,6 +55,10 @@ struct FWeaponData : public FTableRowBase
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Item")
     TSoftObjectPtr<UTexture2D> Icon;
 
+    // 총알 궤적 이펙트 (Niagara Beam). 총구에서 스폰, User Parameter BeamStart/BeamEnd(Position)로 구간 전달
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Effect")
+    TSoftObjectPtr<UNiagaraSystem> TracerEffect;
+
     // 탄착 지점 이펙트 (Niagara)
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Effect")
     TSoftObjectPtr<UNiagaraSystem> ImpactEffect;

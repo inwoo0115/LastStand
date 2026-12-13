@@ -63,8 +63,11 @@ protected:
 	// 이펙트, UI 등 로컬 실행 헬퍼 (예측 트레이스 구간 전달). 로컬 명중 시 피격 적 액터 반환(미명중 nullptr)
 	AActor* PlayWeaponLocalEvent(const FVector& Start, const FVector& End);
 
-	// 총구 + 착탄 이펙트/데칼을 실제로 스폰 (렌더링 머신에서만 실행)
-	void PlayFireEffects(bool bHit, const FVector& ImpactPoint, const FVector& ImpactNormal);
+	// 궤적 + 착탄 이펙트/데칼을 실제로 스폰 (렌더링 머신에서만 실행). TracerEnd: 궤적 끝점
+	void PlayFireEffects(bool bHit, const FVector& ImpactPoint, const FVector& ImpactNormal, const FVector& TracerEnd);
+
+	// 총구 → TracerEnd 총알 궤적 스폰 (BeamStart/BeamEnd 전달)
+	void SpawnTracerEffect(const FVector& TracerEnd);
 
 	// Server RPC (소유 클라이언트 → 서버). HitActor: 로컬 명중 적(없으면 null). 리와인드 시각은 서버가 측정한 핑으로 계산
 	UFUNCTION(Server, Reliable)
@@ -85,9 +88,9 @@ protected:
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastRPCPlayMontage(EWeaponMontageType MontageType);
 
-	// 서버 → 전 머신, 발사 이펙트(착탄/데칼). 소유 클라는 로컬 재생했으므로 스킵
+	// 서버 → 전 머신, 발사 이펙트(궤적/착탄/데칼). 소유 클라는 로컬 재생했으므로 스킵
 	UFUNCTION(NetMulticast, Unreliable)
-	void MulticastRPCPlayFireEffects(bool bHit, FVector_NetQuantize ImpactPoint, FVector_NetQuantizeNormal ImpactNormal);
+	void MulticastRPCPlayFireEffects(bool bHit, FVector_NetQuantize ImpactPoint, FVector_NetQuantizeNormal ImpactNormal, FVector_NetQuantize TracerEnd);
 
 	// 타이머 / 상태
 	FTimerHandle LaunchTimerHandle;
@@ -150,4 +153,8 @@ protected:
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> ImpactDecal;
+
+	// 총알 궤적 이펙트 캐시 (InitEquipment에서 로드, 데디 서버는 스킵)
+	UPROPERTY()
+	TObjectPtr<UNiagaraSystem> TracerEffect;
 };

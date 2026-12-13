@@ -18,6 +18,7 @@
 #include "Interface/LSHitboxInterface.h"
 #include "Interface/LSStatComponentInterface.h"
 #include "NiagaraFunctionLibrary.h"
+#include "NiagaraComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "UI/LSUIEventSubsystem.h"
 #include "GameFramework/Pawn.h"
@@ -267,7 +268,7 @@ void ALSWeaponHitscan::ServerRPCFire_Implementation(const FVector& TraceStart, c
 	}
 
 	// 발사 이펙트 전파 (소유 클라 제외 나머지 머신)
-	MulticastRPCPlayFireEffects(bHit, Hit.ImpactPoint, bHit ? Hit.ImpactNormal : FVector::ZeroVector);
+	MulticastRPCPlayFireEffects(bHit, Hit.ImpactPoint, bHit ? Hit.ImpactNormal : FVector::ZeroVector, EndPoint);
 }
 
 void ALSWeaponHitscan::ClientRPCDrawRewindDebug_Implementation(ULSServerSideRewindComponent* SSR, const FRewindDebugInfo& Info)
@@ -314,7 +315,7 @@ void ALSWeaponHitscan::MulticastRPCPlayMontage_Implementation(EWeaponMontageType
 	PlayWeaponMontage(MontageType);
 }
 
-void ALSWeaponHitscan::MulticastRPCPlayFireEffects_Implementation(bool bHit, FVector_NetQuantize ImpactPoint, FVector_NetQuantizeNormal ImpactNormal)
+void ALSWeaponHitscan::MulticastRPCPlayFireEffects_Implementation(bool bHit, FVector_NetQuantize ImpactPoint, FVector_NetQuantizeNormal ImpactNormal, FVector_NetQuantize TracerEnd)
 {
 	// 소유(로컬 조종) 클라이언트는 이미 로컬에서 재생했으므로 중복 재생 방지
 	ACharacter* OwnerCh = Cast<ACharacter>(GetOwner());
@@ -323,16 +324,19 @@ void ALSWeaponHitscan::MulticastRPCPlayFireEffects_Implementation(bool bHit, FVe
 		return;
 	}
 
-	PlayFireEffects(bHit, ImpactPoint, ImpactNormal);
+	PlayFireEffects(bHit, ImpactPoint, ImpactNormal, TracerEnd);
 }
 
-void ALSWeaponHitscan::PlayFireEffects(bool bHit, const FVector& ImpactPoint, const FVector& ImpactNormal)
+void ALSWeaponHitscan::PlayFireEffects(bool bHit, const FVector& ImpactPoint, const FVector& ImpactNormal, const FVector& TracerEnd)
 {
 	// 데디 서버는 렌더링하지 않으므로 스킵
 	if (GetNetMode() == NM_DedicatedServer)
 	{
 		return;
 	}
+
+	// 총알 궤적: 빗나가도 최대 사거리까지 표시
+	SpawnTracerEffect(TracerEnd);
 
 	// 총구 발사 이펙트는 발사 몽타주의 LS Weapon Fire 노티파이에서 재생
 	if (!bHit)
@@ -360,6 +364,21 @@ void ALSWeaponHitscan::PlayFireEffects(bool bHit, const FVector& ImpactPoint, co
 			ImpactPoint,
 			ImpactNormal.Rotation(),
 			WeaponData.DecalLifeSpan);
+	}
+}
+
+void ALSWeaponHitscan::SpawnTracerEffect(const FVector& TracerEnd)
+{
+	if (!TracerEffect || !WeaponMesh)
+	{
+		return;
+	}
+
+	const FVector MuzzleLocation = WeaponMesh->GetSocketLocation(MuzzleName);
+	if (UNiagaraComponent* Tracer = UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), TracerEffect, MuzzleLocation))
+	{
+		Tracer->SetVariablePosition(TEXT("BeamStart"), MuzzleLocation);
+		Tracer->SetVariablePosition(TEXT("BeamEnd"), TracerEnd);
 	}
 }
 
@@ -474,8 +493,20 @@ AActor* ALSWeaponHitscan::PlayWeaponLocalEvent(const FVector& Start, const FVect
 		}
 	}
 
-	// 착탄 이펙트/데칼 로컬 재생 (반응성)
-	PlayFireEffects(bHit, Hit.ImpactPoint, Hit.ImpactNormal);
+	// 궤적 끝점: 벽 등 차폐물(Visibility)과 적 명중점(Hitscan) 중 더 가까운 지점
+	FHitResult VisHit;
+	FVector TracerEnd = End;
+	if (GetWorld()->LineTraceSingleByChannel(VisHit, Start, End, ECC_Visibility, Params))
+	{
+		TracerEnd = VisHit.ImpactPoint;
+	}
+	if (bHit && FVector::DistSquared(Start, Hit.ImpactPoint) < FVector::DistSquared(Start, TracerEnd))
+	{
+		TracerEnd = Hit.ImpactPoint;
+	}
+
+	// 궤적 + 착탄 이펙트/데칼 로컬 재생 (반응성)
+	PlayFireEffects(bHit, Hit.ImpactPoint, Hit.ImpactNormal, TracerEnd);
 
 	return HitEnemy;
 }
@@ -500,6 +531,7 @@ void ALSWeaponHitscan::InitEquipment()
 	{
 		ImpactEffect = WeaponData.ImpactEffect.LoadSynchronous();
 		ImpactDecal = WeaponData.ImpactDecal.LoadSynchronous();
+		TracerEffect = WeaponData.TracerEffect.LoadSynchronous();
 	}
 }
 
