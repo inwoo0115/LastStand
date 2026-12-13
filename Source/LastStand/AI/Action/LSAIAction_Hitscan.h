@@ -6,6 +6,8 @@
 #include "AI/Action/LSAIActionBase.h"
 #include "LSAIAction_Hitscan.generated.h"
 
+class UNiagaraSystem;
+
 // 스스로 끝나지 않음 → StateTree 상태 이탈(Cancel)로만 종료. 몽타주는 선택(루프 사격 몽타주 권장)
 UCLASS(meta = (DisplayName = "Hitscan"))
 class LASTSTAND_API ULSAIAction_Hitscan : public ULSAIActionBase
@@ -53,6 +55,10 @@ protected:
 	// 플레이어 캡슐(Pawn 프로파일)이 블록하는 채널
 	UPROPERTY(EditAnywhere, Category = "Hitscan")
 	TEnumAsByte<ECollisionChannel> TraceChannel = ECC_Visibility;
+
+	// 총알 궤적 이펙트 (Niagara Beam, User Parameter BeamStart/BeamEnd). 비우면 표시 안 함
+	UPROPERTY(EditAnywhere, Category = "Hitscan|Effect")
+	TSoftObjectPtr<UNiagaraSystem> TracerEffect;
 
 	// 다음 발사 시각 (월드 시간)
 	float NextFireTime = 0.0f;

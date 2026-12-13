@@ -11,6 +11,9 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/Controller.h"
 #include "DrawDebugHelpers.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
 
 ULSAIActionComponent::ULSAIActionComponent()
 {
@@ -169,6 +172,14 @@ void ULSAIActionComponent::DrawDebugHitscan(const FVector& Start, const FVector&
 	}
 }
 
+void ULSAIActionComponent::PlayTracerEffects(const TSoftObjectPtr<UNiagaraSystem>& TracerEffect, const FVector& Start, const TArray<FVector_NetQuantize>& Ends)
+{
+	if (GetOwner()->HasAuthority())
+	{
+		MulticastPlayTracerEffects(TracerEffect, Start, Ends);
+	}
+}
+
 void ULSAIActionComponent::HandleActionFinished(ULSAIActionBase* Action, bool bSucceeded)
 {
 	if (!Action || Action != CurrentAction)
@@ -227,6 +238,31 @@ void ULSAIActionComponent::MulticastStopActionMontage_Implementation(UAnimMontag
 	if (UAnimInstance* AnimInstance = GetOwnerAnimInstance())
 	{
 		AnimInstance->Montage_Stop(StopBlendOutTime, InMontage);
+	}
+}
+
+void ULSAIActionComponent::MulticastPlayTracerEffects_Implementation(const TSoftObjectPtr<UNiagaraSystem>& TracerEffect, FVector_NetQuantize Start, const TArray<FVector_NetQuantize>& Ends)
+{
+	// 데디 서버는 렌더링하지 않으므로 스킵 (리슨 서버 호스트는 재생)
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+
+	UNiagaraSystem* System = TracerEffect.LoadSynchronous();
+	if (!System)
+	{
+		return;
+	}
+
+	// 펠릿마다 Beam 구간 전달 (플레이어 히트스캔과 동일 규약)
+	for (const FVector_NetQuantize& End : Ends)
+	{
+		if (UNiagaraComponent* Tracer = UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), System, Start))
+		{
+			Tracer->SetVariablePosition(TEXT("BeamStart"), Start);
+			Tracer->SetVariablePosition(TEXT("BeamEnd"), End);
+		}
 	}
 }
 

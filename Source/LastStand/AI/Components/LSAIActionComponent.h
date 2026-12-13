@@ -10,6 +10,7 @@
 
 class ULSAIActionBase;
 class UAnimMontage;
+class UNiagaraSystem;
 
 // 행동 종료 (행동 태그, 성공 여부) — 서버
 DECLARE_MULTICAST_DELEGATE_TwoParams(FOnAIActionFinished, FGameplayTag /*ActionTag*/, bool /*bSucceeded*/);
@@ -57,6 +58,9 @@ public:
 	void DrawDebugHitscan(const FVector& Start, const FVector& Direction, float Range, float HalfAngleDeg,
 		const TArray<FVector_NetQuantize>& Ends, const TArray<bool>& Hits, float Duration);
 
+	// 행동이 호출 (서버): 총알 궤적 이펙트를 모든 머신에 재생 (Start → 각 End)
+	void PlayTracerEffects(const TSoftObjectPtr<UNiagaraSystem>& TracerEffect, const FVector& Start, const TArray<FVector_NetQuantize>& Ends);
+
 	// 행동이 종료 시 호출
 	void HandleActionFinished(ULSAIActionBase* Action, bool bSucceeded);
 
@@ -82,6 +86,10 @@ protected:
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastDrawDebugHitscan(FVector_NetQuantize Start, FVector_NetQuantizeNormal Direction, float Range, float HalfAngleDeg,
 		const TArray<FVector_NetQuantize>& Ends, const TArray<bool>& Hits, float Duration);
+
+	// 연출 전용 → Unreliable. 에셋은 소프트 경로로 전달(서버 로드 불필요)
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastPlayTracerEffects(const TSoftObjectPtr<UNiagaraSystem>& TracerEffect, FVector_NetQuantize Start, const TArray<FVector_NetQuantize>& Ends);
 
 	class UAnimInstance* GetOwnerAnimInstance() const;
 

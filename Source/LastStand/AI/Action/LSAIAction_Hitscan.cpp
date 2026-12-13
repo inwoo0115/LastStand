@@ -92,6 +92,7 @@ void ULSAIAction_Hitscan::Fire()
 
 	TArray<FVector_NetQuantize> DebugEnds;
 	TArray<bool> DebugHits;
+	TArray<FVector_NetQuantize> TracerEnds;
 
 	for (int32 Pellet = 0; Pellet < PelletCount; ++Pellet)
 	{
@@ -112,11 +113,23 @@ void ULSAIAction_Hitscan::Fire()
 			bDamaged = true;
 		}
 
+		// 궤적 끝점: 차폐물 명중점 또는 최대 사거리
+		if (!TracerEffect.IsNull())
+		{
+			TracerEnds.Add(bBlocked ? Hit.ImpactPoint : End);
+		}
+
 		if (bDrawDebug)
 		{
 			DebugEnds.Add(bBlocked ? Hit.ImpactPoint : End);
 			DebugHits.Add(bDamaged);
 		}
+	}
+
+	// 총알 궤적 (렌더링 머신 전체, 데디 스킵)
+	if (!TracerEffect.IsNull() && OwnerComp && TracerEnds.Num() > 0)
+	{
+		OwnerComp->PlayTracerEffects(TracerEffect, Start, TracerEnds);
 	}
 
 	// 원뿔 + 탄도 디버그 (전 머신)
