@@ -56,6 +56,10 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Hitscan")
 	TEnumAsByte<ECollisionChannel> TraceChannel = ECC_Visibility;
 
+	// 총구 이펙트 (Niagara). 발사 1회마다 MuzzleSocket에 부착 재생. 비우면 표시 안 함
+	UPROPERTY(EditAnywhere, Category = "Hitscan|Effect")
+	TSoftObjectPtr<UNiagaraSystem> MuzzleEffect;
+
 	// 총알 궤적 이펙트 (Niagara Beam, User Parameter BeamStart/BeamEnd). 비우면 표시 안 함
 	UPROPERTY(EditAnywhere, Category = "Hitscan|Effect")
 	TSoftObjectPtr<UNiagaraSystem> TracerEffect;

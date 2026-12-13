@@ -172,11 +172,12 @@ void ULSAIActionComponent::DrawDebugHitscan(const FVector& Start, const FVector&
 	}
 }
 
-void ULSAIActionComponent::PlayTracerEffects(const TSoftObjectPtr<UNiagaraSystem>& TracerEffect, const FVector& Start, const TArray<FVector_NetQuantize>& Ends)
+void ULSAIActionComponent::PlayHitscanEffects(const TSoftObjectPtr<UNiagaraSystem>& MuzzleEffect, FName MuzzleSocket,
+	const TSoftObjectPtr<UNiagaraSystem>& TracerEffect, const FVector& Start, const TArray<FVector_NetQuantize>& Ends)
 {
 	if (GetOwner()->HasAuthority())
 	{
-		MulticastPlayTracerEffects(TracerEffect, Start, Ends);
+		MulticastPlayHitscanEffects(MuzzleEffect, MuzzleSocket, TracerEffect, Start, Ends);
 	}
 }
 
@@ -241,7 +242,8 @@ void ULSAIActionComponent::MulticastStopActionMontage_Implementation(UAnimMontag
 	}
 }
 
-void ULSAIActionComponent::MulticastPlayTracerEffects_Implementation(const TSoftObjectPtr<UNiagaraSystem>& TracerEffect, FVector_NetQuantize Start, const TArray<FVector_NetQuantize>& Ends)
+void ULSAIActionComponent::MulticastPlayHitscanEffects_Implementation(const TSoftObjectPtr<UNiagaraSystem>& MuzzleEffect, FName MuzzleSocket,
+	const TSoftObjectPtr<UNiagaraSystem>& TracerEffect, FVector_NetQuantize Start, const TArray<FVector_NetQuantize>& Ends)
 {
 	// 데디 서버는 렌더링하지 않으므로 스킵 (리슨 서버 호스트는 재생)
 	if (GetNetMode() == NM_DedicatedServer)
@@ -249,19 +251,30 @@ void ULSAIActionComponent::MulticastPlayTracerEffects_Implementation(const TSoft
 		return;
 	}
 
-	UNiagaraSystem* System = TracerEffect.LoadSynchronous();
-	if (!System)
+	// 총구 이펙트 — 메시 소켓에 부착 (플레이어 무기 PlayNotifyEffect와 동일 방식)
+	if (UNiagaraSystem* Muzzle = MuzzleEffect.LoadSynchronous())
+	{
+		const ACharacter* OwnerCh = Cast<ACharacter>(GetOwner());
+		if (OwnerCh && OwnerCh->GetMesh())
+		{
+			UNiagaraFunctionLibrary::SpawnSystemAttached(Muzzle, OwnerCh->GetMesh(), MuzzleSocket,
+				FVector::ZeroVector, FRotator::ZeroRotator, EAttachLocation::SnapToTarget, true);
+		}
+	}
+
+	// 펠릿마다 Beam 구간 전달 (플레이어 히트스캔과 동일 규약)
+	UNiagaraSystem* Tracer = Ends.Num() > 0 ? TracerEffect.LoadSynchronous() : nullptr;
+	if (!Tracer)
 	{
 		return;
 	}
 
-	// 펠릿마다 Beam 구간 전달 (플레이어 히트스캔과 동일 규약)
 	for (const FVector_NetQuantize& End : Ends)
 	{
-		if (UNiagaraComponent* Tracer = UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), System, Start))
+		if (UNiagaraComponent* FX = UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), Tracer, Start))
 		{
-			Tracer->SetVariablePosition(TEXT("BeamStart"), Start);
-			Tracer->SetVariablePosition(TEXT("BeamEnd"), End);
+			FX->SetVariablePosition(TEXT("BeamStart"), Start);
+			FX->SetVariablePosition(TEXT("BeamEnd"), End);
 		}
 	}
 }

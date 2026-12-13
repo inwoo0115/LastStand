@@ -126,10 +126,10 @@ void ULSAIAction_Hitscan::Fire()
 		}
 	}
 
-	// 총알 궤적 (렌더링 머신 전체, 데디 스킵)
-	if (!TracerEffect.IsNull() && OwnerComp && TracerEnds.Num() > 0)
+	// 발사 연출: 총구 + 펠릿별 궤적 (렌더링 머신 전체, 데디 스킵)
+	if (OwnerComp && (!MuzzleEffect.IsNull() || TracerEnds.Num() > 0))
 	{
-		OwnerComp->PlayTracerEffects(TracerEffect, Start, TracerEnds);
+		OwnerComp->PlayHitscanEffects(MuzzleEffect, MuzzleSocket, TracerEffect, Start, TracerEnds);
 	}
 
 	// 원뿔 + 탄도 디버그 (전 머신)
