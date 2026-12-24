@@ -258,16 +258,6 @@ void ALSPlayerCharacter::PlayRopeJumpMontage()
 	}
 }
 
-void ALSPlayerCharacter::MulticastRPCPlayRopeJumpMontage_Implementation()
-{
-	if (IsLocallyControlled())
-	{
-		return;
-	}
-
-	PlayRopeJumpMontage();
-}
-
 void ALSPlayerCharacter::ServerRPCFocusMainWeapon_Implementation()
 {
 	Equipments->FocusEquipmentByType(EEquipmentType::Main);

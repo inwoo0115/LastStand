@@ -6,6 +6,8 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Character/LSPlayerCharacter.h"
 #include "Character/Components/LSCharacterMovementComponent.h"
+#include "Character/Components/LSRopeActionComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 
 ULSAnimInstance::ULSAnimInstance()
 {
@@ -68,5 +70,32 @@ void ULSAnimInstance::NativeUpdateAnimation(float DeltaSceonds)
 		{
 			AimBlendAlpha = TargetAlpha;
 		}
+
+		UpdateRopeAnimation(DeltaSceonds);
 	}
+}
+
+void ULSAnimInstance::UpdateRopeAnimation(float DeltaSeconds)
+{
+	bIsRoping = Owner->GetLSCharacterMovement()->IsRoping();
+
+	const ULSRopeActionComponent* Rope = Owner->GetRopeActionComponent();
+	const bool bConnected = Rope && Rope->IsRopeEffectConnected();
+	if (bConnected)
+	{
+		// 해제 후에도 마지막 앵커를 유지 → IK가 블렌드 아웃되는 동안 팔이 튀지 않음
+		RopeAnchor = Rope->GetRopeEffectTarget().AnchorPoint;
+	}
+
+	FRotator TargetTilt = FRotator::ZeroRotator;
+	if (bConnected && bIsSwinging)
+	{
+		const FVector LocalRopeDir = GetSkelMeshComponent()->GetComponentTransform()
+			.InverseTransformVectorNoScale(RopeAnchor - Owner->GetActorLocation()).GetSafeNormal();
+		const FQuat FullTilt = FQuat::FindBetweenNormals(FVector::UpVector, LocalRopeDir);
+		TargetTilt = FQuat::Slerp(FQuat::Identity, FullTilt, RopeTiltWeight).Rotator();
+	}
+
+	RopeIKAlpha = FMath::FInterpTo(RopeIKAlpha, bConnected ? 1.0f : 0.0f, DeltaSeconds, 15.0f);
+	RopeTilt = FMath::RInterpTo(RopeTilt, TargetTilt, DeltaSeconds, 8.0f);
 }

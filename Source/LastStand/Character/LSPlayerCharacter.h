@@ -31,10 +31,10 @@ public:
 	UFUNCTION(NetMulticast, Reliable)
 	void MulticastRPCPlayDashMontage(ELSDashDirection Direction);
 
-	UFUNCTION(NetMulticast, Reliable)
-	void MulticastRPCPlayRopeJumpMontage();
-
+	// 로프 투척 몽타주 (Landing/Swing 공통, 로프 컴포넌트가 각 머신에서 호출)
 	void PlayRopeJumpMontage();
+
+	class ULSRopeActionComponent* GetRopeActionComponent() const { return RopeActionComponent; }
 
 protected:
 	void Move(const FInputActionValue& Value);

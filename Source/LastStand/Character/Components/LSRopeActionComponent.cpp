@@ -9,15 +9,24 @@
 #include "DrawDebugHelpers.h"
 #include "Character/Components/LSCharacterMovementComponent.h"
 #include "Character/LSPlayerCharacter.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 
 ULSRopeActionComponent::ULSRopeActionComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
+
+	// 컴포넌트 RPC(로프 이펙트 전파)에 필요
+	SetIsReplicatedByDefault(true);
 }
 
 void ULSRopeActionComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+
+	// 로프 이펙트는 타 클라도 갱신
+	UpdateRopeEffect(DeltaTime);
 
 	// 프리뷰 판정은 소유 클라만 (서버/타 클라는 불필요)
 	ACharacter* Character = GetOwnerCharacter();
@@ -170,16 +179,18 @@ void ULSRopeActionComponent::TryRopeAction()
 
 void ULSRopeActionComponent::StartLandingJump(const FLSRopeTarget& Target)
 {
-	ALSPlayerCharacter* Player = Cast<ALSPlayerCharacter>(GetOwner());
 	ULSCharacterMovementComponent* CMC = GetLSMovement();
-	if (!Player || !CMC || !CMC->CanRopeJump())
+	if (!CMC || !CMC->CanRopeJump())
 	{
 		return;
 	}
 
-	// 반응성: 소유 클라 몽타주 즉시 재생 → CMC 플래그로 서버 전달
-	Player->PlayRopeJumpMontage();
+	// CMC 플래그로 서버 전달
 	CMC->RequestRopeJump(Target.LandingLocation);
+
+	// 반응성: 소유 클라 이펙트/몽타주 즉시 재생 → 서버 경유로 타 클라 전파
+	StartRopeEffect(Target);
+	ServerRPCStartRopeEffect(Target.Type, Target.AnchorPoint, Target.LandingLocation);
 }
 
 void ULSRopeActionComponent::StartSwing(const FLSRopeTarget& Target)
@@ -192,6 +203,127 @@ void ULSRopeActionComponent::StartSwing(const FLSRopeTarget& Target)
 
 	// CMC 플래그 + 무브 데이터(앵커)로 서버 전달, 커스텀 무브먼트 모드에서 예측 이동
 	CMC->RequestStartSwing(Target.AnchorPoint);
+
+	StartRopeEffect(Target);
+	ServerRPCStartRopeEffect(Target.Type, Target.AnchorPoint, Target.LandingLocation);
+}
+
+void ULSRopeActionComponent::StartRopeEffect(const FLSRopeTarget& Target)
+{
+	const ACharacter* Character = GetOwnerCharacter();
+	if (!Character || GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+
+	if (ALSPlayerCharacter* Player = Cast<ALSPlayerCharacter>(GetOwner()))
+	{
+		Player->PlayRopeJumpMontage();
+	}
+
+	// 회수 중이던 이전 로프 제거
+	if (RopeEffectComponent)
+	{
+		RopeEffectComponent->DestroyComponent();
+		RopeEffectComponent = nullptr;
+	}
+
+	RopeEffectTarget = Target;
+	bRopeEffectConnected = true;
+	bRopeSwingConfirmed = false;
+	RopeEffectElapsed = 0.0f;
+	RopeAlpha = 0.0f;
+
+	if (UNiagaraSystem* Effect = RopeEffect.LoadSynchronous())
+	{
+		// 파라미터 세팅 후 활성화 (bAutoDestroy = false, bAutoActivate = false)
+		RopeEffectComponent = UNiagaraFunctionLibrary::SpawnSystemAttached(Effect, Character->GetMesh(), RopeSocketName,
+			FVector::ZeroVector, FRotator::ZeroRotator, EAttachLocation::SnapToTarget, false, false);
+	}
+
+	if (RopeEffectComponent)
+	{
+		RopeEffectComponent->SetVariablePosition(TEXT("BeamEnd"), Target.AnchorPoint);
+		RopeEffectComponent->SetVariableFloat(TEXT("RopeAlpha"), RopeAlpha);
+		RopeEffectComponent->Activate(true);
+	}
+}
+
+void ULSRopeActionComponent::UpdateRopeEffect(float DeltaTime)
+{
+	if (bRopeEffectConnected)
+	{
+		RopeEffectElapsed += DeltaTime;
+
+		const ULSCharacterMovementComponent* CMC = GetLSMovement();
+		if (CMC && CMC->IsSwinging())
+		{
+			bRopeSwingConfirmed = true;
+		}
+
+		if (ShouldReleaseRopeEffect())
+		{
+			StopRopeEffect();
+		}
+	}
+
+	if (!RopeEffectComponent)
+	{
+		return;
+	}
+
+	RopeAlpha = FMath::FInterpConstantTo(RopeAlpha, bRopeEffectConnected ? 1.0f : 0.0f, DeltaTime,
+		1.0f / (bRopeEffectConnected ? RopeLaunchTime : RopeRetractTime));
+	RopeEffectComponent->SetVariableFloat(TEXT("RopeAlpha"), RopeAlpha);
+
+	// 회수 완료
+	if (!bRopeEffectConnected && RopeAlpha <= 0.0f)
+	{
+		RopeEffectComponent->DestroyComponent();
+		RopeEffectComponent = nullptr;
+	}
+}
+
+bool ULSRopeActionComponent::ShouldReleaseRopeEffect() const
+{
+	if (RopeEffectTarget.Type == ELSRopeTargetType::Swing)
+	{
+		// 입력/멀티캐스트가 스윙 모드 진입보다 빠를 수 있음 → 스윙을 확인한 뒤 꺼지면 해제, 시작되지 않으면 시간 초과로 해제
+		const ULSCharacterMovementComponent* CMC = GetLSMovement();
+		return bRopeSwingConfirmed ? !(CMC && CMC->IsSwinging()) : RopeEffectElapsed >= RopeSwingStartTimeout;
+	}
+
+	// Landing: 착지점 도달 또는 시간 초과
+	return FVector::Dist(GetOwner()->GetActorLocation(), RopeEffectTarget.LandingLocation) <= RopeReleaseDistance
+		|| RopeEffectElapsed >= RopeLandingMaxTime;
+}
+
+void ULSRopeActionComponent::ServerRPCStartRopeEffect_Implementation(ELSRopeTargetType Type, FVector_NetQuantize Anchor, FVector_NetQuantize LandingLocation)
+{
+	// 조작된 값 방어: 타입과 사거리만 확인 (연출 전용이라 이동 판정과 별개)
+	const bool bValidType = Type == ELSRopeTargetType::Landing || Type == ELSRopeTargetType::Swing;
+	if (!bValidType || FVector::Dist(GetOwner()->GetActorLocation(), Anchor) > MaxRange + RopeEffectRangeTolerance)
+	{
+		return;
+	}
+
+	MulticastRPCStartRopeEffect(Type, Anchor, LandingLocation);
+}
+
+void ULSRopeActionComponent::MulticastRPCStartRopeEffect_Implementation(ELSRopeTargetType Type, FVector_NetQuantize Anchor, FVector_NetQuantize LandingLocation)
+{
+	// 소유 클라는 입력 시 이미 생성 → 중복 방지
+	const ACharacter* Character = GetOwnerCharacter();
+	if (!Character || Character->IsLocallyControlled())
+	{
+		return;
+	}
+
+	FLSRopeTarget Target;
+	Target.Type = Type;
+	Target.AnchorPoint = Anchor;
+	Target.LandingLocation = LandingLocation;
+	StartRopeEffect(Target);
 }
 
 void ULSRopeActionComponent::DrawDebugTarget(const FVector& Start, const FLSRopeTarget& Target) const
@@ -205,13 +337,6 @@ void ULSRopeActionComponent::DrawDebugTarget(const FVector& Start, const FLSRope
 	// 스윕 경로 + 도착 지점 구체 (명중 여부와 무관하게 항상)
 	DrawDebugLine(World, Start, Target.SweepEnd, Color, false, -1.0f, 0, 1.0f);
 	DrawDebugSphere(World, Target.SweepEnd, TraceRadius, 12, Color, false, -1.0f, 0, 1.0f);
-
-	// 스윙 중 로프 (캐릭터 → 앵커)
-	const ULSCharacterMovementComponent* CMC = GetLSMovement();
-	if (CMC && CMC->IsSwinging())
-	{
-		DrawDebugLine(World, GetOwner()->GetActorLocation(), CMC->GetSwingAnchor(), FColor::Yellow, false, -1.0f, 0, 2.0f);
-	}
 
 	if (Target.Type == ELSRopeTargetType::None)
 	{

@@ -432,14 +432,6 @@ void ULSCharacterMovementComponent::PerformRopeJump()
 	JumpForce->FinishVelocityParams.Mode = ERootMotionFinishVelocityMode::SetVelocity;
 	JumpForce->FinishVelocityParams.SetVelocity = FVector::ZeroVector;
 	ApplyRootMotionSource(JumpForce);
-
-	if (CharacterOwner->HasAuthority())
-	{
-		if (ALSPlayerCharacter* Player = Cast<ALSPlayerCharacter>(CharacterOwner))
-		{
-			Player->MulticastRPCPlayRopeJumpMontage();
-		}
-	}
 }
 
 void ULSCharacterMovementComponent::RequestStartSwing(const FVector& Anchor)

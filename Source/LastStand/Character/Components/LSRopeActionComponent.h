@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Engine/NetSerialization.h"
 #include "LSRopeActionComponent.generated.h"
 
 // 로프 타깃 종류
@@ -59,6 +60,11 @@ public:
 	// 입력 시 호출: 현재 타깃 타입별 동작 분기
 	void TryRopeAction();
 
+	// 로프 이펙트가 앵커에 연결된 상태인지 (애님 IK/기울기용)
+	bool IsRopeEffectConnected() const { return bRopeEffectConnected; }
+
+	const FLSRopeTarget& GetRopeEffectTarget() const { return RopeEffectTarget; }
+
 protected:
 	// 타입별 동작: Landing = 포물선 루트모션, Swing = 커스텀 무브먼트 모드
 	void StartLandingJump(const FLSRopeTarget& Target);
@@ -74,6 +80,24 @@ protected:
 
 	// 타깃 인디케이터 갱신 (소유 클라 Tick). 현재는 임시 구 표시, 추후 UI로 교체
 	void UpdateTargetIndicator(const FLSRopeTarget& Target) const;
+
+	// 로프 이펙트 + 투척 몽타주 시작 (데디 서버 제외 모든 머신)
+	void StartRopeEffect(const FLSRopeTarget& Target);
+
+	// 회수 시작 (실제 제거는 UpdateRopeEffect)
+	void StopRopeEffect() { bRopeEffectConnected = false; }
+
+	// 해제 조건 검사 + 발사/회수 진행률 갱신
+	void UpdateRopeEffect(float DeltaTime);
+
+	bool ShouldReleaseRopeEffect() const;
+
+	// 소유 클라 입력 → 서버 → 타 클라 이펙트 전파
+	UFUNCTION(Server, Reliable)
+	void ServerRPCStartRopeEffect(ELSRopeTargetType Type, FVector_NetQuantize Anchor, FVector_NetQuantize LandingLocation);
+
+	UFUNCTION(NetMulticast, Reliable)
+	void MulticastRPCStartRopeEffect(ELSRopeTargetType Type, FVector_NetQuantize Anchor, FVector_NetQuantize LandingLocation);
 
 	// 최대 사거리
 	UPROPERTY(EditAnywhere, Category = "Rope", meta = (ClampMin = "0.0"))
@@ -110,11 +134,58 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Rope|Indicator", meta = (EditCondition = "bShowTargetIndicator", ClampMin = "0.0"))
 	float IndicatorRadius = 25.0f;
 
+	// 로프 이펙트 (Niagara Beam, User Parameter BeamEnd(Position)/RopeAlpha(Float)). 비우면 표시 안 함
+	UPROPERTY(EditDefaultsOnly, Category = "Rope|Effect")
+	TSoftObjectPtr<class UNiagaraSystem> RopeEffect;
+
+	// 로프가 시작되는 메쉬 소켓
+	UPROPERTY(EditDefaultsOnly, Category = "Rope|Effect")
+	FName RopeSocketName = TEXT("rope_l");
+
+	// 손 → 앵커 도달 시간
+	UPROPERTY(EditAnywhere, Category = "Rope|Effect", meta = (ClampMin = "0.01"))
+	float RopeLaunchTime = 0.1f;
+
+	// 앵커 → 손 회수 시간
+	UPROPERTY(EditAnywhere, Category = "Rope|Effect", meta = (ClampMin = "0.01"))
+	float RopeRetractTime = 0.15f;
+
+	// Landing: 착지점과 이 거리 안이면 회수
+	UPROPERTY(EditAnywhere, Category = "Rope|Effect", meta = (ClampMin = "0.0"))
+	float RopeReleaseDistance = 100.0f;
+
+	// Landing: 도착하지 못해도 이 시간이 지나면 회수
+	UPROPERTY(EditAnywhere, Category = "Rope|Effect", meta = (ClampMin = "0.0"))
+	float RopeLandingMaxTime = 1.5f;
+
+	// Swing: 이 시간 안에 스윙이 시작되지 않으면 회수 (서버 거부 등)
+	UPROPERTY(EditAnywhere, Category = "Rope|Effect", meta = (ClampMin = "0.0"))
+	float RopeSwingStartTimeout = 0.5f;
+
+	// 서버: 앵커 거리 검증 허용 오차 (지연 동안의 이동 고려)
+	UPROPERTY(EditAnywhere, Category = "Rope|Effect", meta = (ClampMin = "0.0"))
+	float RopeEffectRangeTolerance = 500.0f;
+
 	UPROPERTY(EditAnywhere, Category = "Rope|Debug")
 	bool bDrawDebug = true;
 
 	// 소유 클라가 매 틱 갱신하는 현재 타깃
 	FLSRopeTarget CurrentTarget;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UNiagaraComponent> RopeEffectComponent;
+
+	FLSRopeTarget RopeEffectTarget;
+
+	bool bRopeEffectConnected = false;
+
+	// 이펙트 시작 후 스윙 모드 진입을 확인했는지
+	bool bRopeSwingConfirmed = false;
+
+	float RopeEffectElapsed = 0.0f;
+
+	// 0 = 손, 1 = 앵커 도달
+	float RopeAlpha = 0.0f;
 
 private:
 	class ACharacter* GetOwnerCharacter() const;
