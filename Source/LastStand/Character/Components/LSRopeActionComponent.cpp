@@ -12,6 +12,8 @@
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
+#include "Blueprint/UserWidget.h"
+#include "Engine/GameInstance.h"
 
 ULSRopeActionComponent::ULSRopeActionComponent()
 {
@@ -32,6 +34,8 @@ void ULSRopeActionComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	ACharacter* Character = GetOwnerCharacter();
 	if (!Character || !Character->IsLocallyControlled())
 	{
+		// 조종권을 잃은 경우 남은 인디케이터 정리 (표시 중이 아니면 무동작)
+		UpdateTargetIndicator(ELSRopeTargetType::None);
 		return;
 	}
 
@@ -40,8 +44,10 @@ void ULSRopeActionComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	const FVector Direction = Character->GetControlRotation().Vector();
 	FindRopeTarget(Start, Direction, CurrentTarget);
 
-	// 타깃 인디케이터 (디버그 표시와 별개, 추후 UI 갱신 지점)
-	UpdateTargetIndicator(CurrentTarget);
+	// 스윙 중에는 로프 입력이 취소로 동작하므로 숨김
+	const ULSCharacterMovementComponent* CMC = GetLSMovement();
+	const bool bCanShow = bShowTargetIndicator && !(CMC && CMC->IsSwinging());
+	UpdateTargetIndicator(bCanShow ? CurrentTarget.Type : ELSRopeTargetType::None);
 
 #if ENABLE_DRAW_DEBUG
 	if (bDrawDebug)
@@ -49,6 +55,13 @@ void ULSRopeActionComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 		DrawDebugTarget(Start, CurrentTarget);
 	}
 #endif
+}
+
+void ULSRopeActionComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	UpdateTargetIndicator(ELSRopeTargetType::None);
+
+	Super::EndPlay(EndPlayReason);
 }
 
 bool ULSRopeActionComponent::FindRopeTarget(const FVector& Start, const FVector& Direction, FLSRopeTarget& OutTarget) const
@@ -216,9 +229,17 @@ void ULSRopeActionComponent::StartRopeEffect(const FLSRopeTarget& Target)
 		return;
 	}
 
+	// 로프 종류별 몽타주
 	if (ALSPlayerCharacter* Player = Cast<ALSPlayerCharacter>(GetOwner()))
 	{
-		Player->PlayRopeJumpMontage();
+		if (Target.Type == ELSRopeTargetType::Swing)
+		{
+			Player->PlayRopeSwingMontage();
+		}
+		else
+		{
+			Player->PlayRopeJumpMontage();
+		}
 	}
 
 	// 회수 중이던 이전 로프 제거
@@ -293,9 +314,9 @@ bool ULSRopeActionComponent::ShouldReleaseRopeEffect() const
 		return bRopeSwingConfirmed ? !(CMC && CMC->IsSwinging()) : RopeEffectElapsed >= RopeSwingStartTimeout;
 	}
 
-	// Landing: 착지점 도달 또는 시간 초과
-	return FVector::Dist(GetOwner()->GetActorLocation(), RopeEffectTarget.LandingLocation) <= RopeReleaseDistance
-		|| RopeEffectElapsed >= RopeLandingMaxTime;
+	// Landing: 로프 점프 몽타주가 끝나면(블렌드 아웃 시작) 회수. 시간 초과는 안전장치
+	const ALSPlayerCharacter* Player = Cast<ALSPlayerCharacter>(GetOwner());
+	return !Player || !Player->IsRopeJumpMontageActive() || RopeEffectElapsed >= RopeLandingMaxTime;
 }
 
 void ULSRopeActionComponent::ServerRPCStartRopeEffect_Implementation(ELSRopeTargetType Type, FVector_NetQuantize Anchor, FVector_NetQuantize LandingLocation)
@@ -358,24 +379,42 @@ void ULSRopeActionComponent::DrawDebugTarget(const FVector& Start, const FLSRope
 #endif
 }
 
-void ULSRopeActionComponent::UpdateTargetIndicator(const FLSRopeTarget& Target) const
+void ULSRopeActionComponent::UpdateTargetIndicator(ELSRopeTargetType NewType)
 {
-	if (!bShowTargetIndicator)
+	if (IndicatorType == NewType)
 	{
 		return;
 	}
 
-	// 로프가 걸리는 지점: 유효 타깃은 앵커, 불가면 스윕 도착 지점
-	const bool bValid = Target.Type != ELSRopeTargetType::None;
-	const FVector Location = bValid ? Target.AnchorPoint : Target.SweepEnd;
+	// 데디 서버에는 UI 서브시스템이 없음
+	const UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+	ULSUISubsystem* Sub = GI ? GI->GetSubsystem<ULSUISubsystem>() : nullptr;
+	if (!Sub)
+	{
+		return;
+	}
 
-	// TODO: UI 인디케이터로 교체 (현재 임시 구 표시)
-#if ENABLE_DRAW_DEBUG
-	const FColor Color =
-		Target.Type == ELSRopeTargetType::Swing ? FColor::Blue :
-		Target.Type == ELSRopeTargetType::Landing ? FColor::Green : FColor::Red;
-	DrawDebugSphere(GetWorld(), Location, IndicatorRadius, 16, Color, false, -1.0f, 0, 2.0f);
-#endif
+	IndicatorType = NewType;
+
+	// 이전 위젯 제거
+	if (IndicatorSlotHandle.HandleId != INDEX_NONE)
+	{
+		Sub->RemoveWidgetFromSlot(IndicatorSlotHandle);
+		IndicatorSlotHandle = FSlotHandle{};
+	}
+
+	if (NewType == ELSRopeTargetType::None)
+	{
+		return;
+	}
+
+	const TSoftClassPtr<UUserWidget>& WidgetClass =
+		NewType == ELSRopeTargetType::Landing ? LandingIndicatorClass : SwingIndicatorClass;
+	if (UClass* LoadedClass = WidgetClass.LoadSynchronous())
+	{
+		const FGameplayTag RopeTag = FGameplayTag::RequestGameplayTag(FName("UI.Slot.Rope"));
+		IndicatorSlotHandle = Sub->InjectWidgetToSlot(RopeTag, LoadedClass);
+	}
 }
 
 ACharacter* ULSRopeActionComponent::GetOwnerCharacter() const

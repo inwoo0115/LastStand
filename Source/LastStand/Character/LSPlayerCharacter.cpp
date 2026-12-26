@@ -7,6 +7,7 @@
 #include "Components/LSInteractionComponent.h"
 #include "Components/LSEquipmentComponent.h"
 #include "Net/UnrealNetwork.h"
+#include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Components/LSActionStateComponent.h"
 #include "Tags/LSGameplayTags.h"
@@ -256,6 +257,22 @@ void ALSPlayerCharacter::PlayRopeJumpMontage()
 	{
 		PlayAnimMontage(Montage);
 	}
+}
+
+void ALSPlayerCharacter::PlayRopeSwingMontage()
+{
+	if (UAnimMontage* Montage = RopeSwingMontage.LoadSynchronous())
+	{
+		PlayAnimMontage(Montage);
+	}
+}
+
+bool ALSPlayerCharacter::IsRopeJumpMontageActive() const
+{
+	// Montage_IsActive(nullptr)은 "아무 몽타주나 재생 중"이므로 null을 먼저 거름
+	const UAnimMontage* Montage = RopeJumpMontage.Get();
+	const UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance();
+	return Montage && AnimInstance && AnimInstance->Montage_IsActive(Montage);
 }
 
 void ALSPlayerCharacter::ServerRPCFocusMainWeapon_Implementation()

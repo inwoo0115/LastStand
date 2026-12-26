@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Engine/NetSerialization.h"
+#include "UI/LSUISubsystem.h"
 #include "LSRopeActionComponent.generated.h"
 
 // 로프 타깃 종류
@@ -52,6 +53,8 @@ public:
 
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
 	// 시작점/방향만으로 판정 유효 타깃이면 true
 	bool FindRopeTarget(const FVector& Start, const FVector& Direction, FLSRopeTarget& OutTarget) const;
 
@@ -78,8 +81,8 @@ protected:
 
 	void DrawDebugTarget(const FVector& Start, const FLSRopeTarget& Target) const;
 
-	// 타깃 인디케이터 갱신 (소유 클라 Tick). 현재는 임시 구 표시, 추후 UI로 교체
-	void UpdateTargetIndicator(const FLSRopeTarget& Target) const;
+	// 타깃 종류에 맞는 인디케이터 위젯으로 교체 (소유 클라 Tick, 종류가 바뀔 때만 동작)
+	void UpdateTargetIndicator(ELSRopeTargetType NewType);
 
 	// 로프 이펙트 + 투척 몽타주 시작 (데디 서버 제외 모든 머신)
 	void StartRopeEffect(const FLSRopeTarget& Target);
@@ -126,13 +129,17 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Rope|Swing", meta = (ClampMin = "0.0"))
 	float MinSwingHeight = 100.0f;
 
-	// 타깃 인디케이터 표시 (디버그 표시와 별개). 스윙=파랑, 점프=초록, 불가=빨강
+	// 타깃 인디케이터 위젯 표시 (디버그 표시와 별개)
 	UPROPERTY(EditAnywhere, Category = "Rope|Indicator")
 	bool bShowTargetIndicator = true;
 
-	// 인디케이터 구 반지름
-	UPROPERTY(EditAnywhere, Category = "Rope|Indicator", meta = (EditCondition = "bShowTargetIndicator", ClampMin = "0.0"))
-	float IndicatorRadius = 25.0f;
+	// 로프 점프 가능 시 슬롯에 주입할 위젯
+	UPROPERTY(EditDefaultsOnly, Category = "Rope|Indicator")
+	TSoftClassPtr<class UUserWidget> LandingIndicatorClass;
+
+	// 로프 스윙 가능 시 슬롯에 주입할 위젯
+	UPROPERTY(EditDefaultsOnly, Category = "Rope|Indicator")
+	TSoftClassPtr<class UUserWidget> SwingIndicatorClass;
 
 	// 로프 이펙트 (Niagara Beam, User Parameter BeamEnd(Position)/RopeAlpha(Float)). 비우면 표시 안 함
 	UPROPERTY(EditDefaultsOnly, Category = "Rope|Effect")
@@ -150,11 +157,7 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Rope|Effect", meta = (ClampMin = "0.01"))
 	float RopeRetractTime = 0.15f;
 
-	// Landing: 착지점과 이 거리 안이면 회수
-	UPROPERTY(EditAnywhere, Category = "Rope|Effect", meta = (ClampMin = "0.0"))
-	float RopeReleaseDistance = 100.0f;
-
-	// Landing: 도착하지 못해도 이 시간이 지나면 회수
+	// Landing: 몽타주 종료를 감지하지 못해도 이 시간이 지나면 회수 (몽타주보다 길어야 함)
 	UPROPERTY(EditAnywhere, Category = "Rope|Effect", meta = (ClampMin = "0.0"))
 	float RopeLandingMaxTime = 1.5f;
 
@@ -171,6 +174,12 @@ protected:
 
 	// 소유 클라가 매 틱 갱신하는 현재 타깃
 	FLSRopeTarget CurrentTarget;
+
+	// 현재 표시 중인 인디케이터 종류
+	ELSRopeTargetType IndicatorType = ELSRopeTargetType::None;
+
+	// 주입한 인디케이터 위젯 핸들 (로컬에서만 유효)
+	FSlotHandle IndicatorSlotHandle;
 
 	UPROPERTY(Transient)
 	TObjectPtr<class UNiagaraComponent> RopeEffectComponent;

@@ -31,8 +31,14 @@ public:
 	UFUNCTION(NetMulticast, Reliable)
 	void MulticastRPCPlayDashMontage(ELSDashDirection Direction);
 
-	// 로프 투척 몽타주 (Landing/Swing 공통, 로프 컴포넌트가 각 머신에서 호출)
+	// 로프 점프(Landing) 몽타주. 로프 컴포넌트가 각 머신에서 호출
 	void PlayRopeJumpMontage();
+
+	// 로프 스윙(Swing) 시작 몽타주. 로프 컴포넌트가 각 머신에서 호출
+	void PlayRopeSwingMontage();
+
+	// 로프 점프 몽타주 재생 중인지 (블렌드 아웃이 시작되면 false)
+	bool IsRopeJumpMontageActive() const;
 
 	class ULSRopeActionComponent* GetRopeActionComponent() const { return RopeActionComponent; }
 
@@ -111,8 +117,13 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<class ULSRopeActionComponent> RopeActionComponent;
 
+	// 로프 점프(Landing)
 	UPROPERTY(EditDefaultsOnly, Category = "Rope")
 	TSoftObjectPtr<class UAnimMontage> RopeJumpMontage;
+
+	// 로프 스윙(Swing) 시작
+	UPROPERTY(EditDefaultsOnly, Category = "Rope")
+	TSoftObjectPtr<class UAnimMontage> RopeSwingMontage;
 
 	// RPC
 	void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
