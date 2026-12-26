@@ -6,6 +6,7 @@
 #include "DataTable/LSDataSubsystem.h"
 #include "DataTable/LSEnemyData.h"
 #include "UI/LSUIEventSubsystem.h"
+#include "Tags/LSGameplayTags.h"
 #include "GameFramework/Pawn.h"
 
 ULSStatComponent::ULSStatComponent()
@@ -56,8 +57,11 @@ void ULSStatComponent::ApplyDamage(int32 Damage, AActor* DamageCauser)
 		return;
 	}
 
+	// 상태 태그(무적 등) 반영
+	const int32 FinalDamage = GetFinalDamage(Damage);
+
 	// 유효하지 않은 데미지/이미 사망 상태면 무시
-	if (Damage <= 0 || CurrentHealth <= 0)
+	if (FinalDamage <= 0 || CurrentHealth <= 0)
 	{
 		return;
 	}
@@ -65,10 +69,10 @@ void ULSStatComponent::ApplyDamage(int32 Damage, AActor* DamageCauser)
 	// 데미지 주체별 누적 (없으면 추가, 있으면 데미지만 더함)
 	if (DamageCauser)
 	{
-		DamageCauserMap.FindOrAdd(DamageCauser) += Damage;
+		DamageCauserMap.FindOrAdd(DamageCauser) += FinalDamage;
 	}
 
-	CurrentHealth = FMath::Clamp(CurrentHealth - Damage, 0, MaxHealth);
+	CurrentHealth = FMath::Clamp(CurrentHealth - FinalDamage, 0, MaxHealth);
 
 	// 서버 로컬 브로드캐스트(클라는 OnRep_CurrentHealth에서)
 	OnHealthChanged.Broadcast(CurrentHealth, MaxHealth);
@@ -101,10 +105,37 @@ AActor* ULSStatComponent::GetTopDamageCauser() const
 	return TopCauser;
 }
 
+int32 ULSStatComponent::GetFinalDamage(int32 RawDamage) const
+{
+	// 무적: 데미지 0
+	if (StatusTags.HasTag(LSStateTags::State_Invincible))
+	{
+		return 0;
+	}
+
+	// TODO: 추후 방어력, 다른 태그 효과 반영
+	return RawDamage;
+}
+
+void ULSStatComponent::AddStatusTag(FGameplayTag Tag)
+{
+	if (GetOwner()->HasAuthority() && Tag.IsValid())
+	{
+		StatusTags.AddTag(Tag);
+	}
+}
+
+void ULSStatComponent::RemoveStatusTag(FGameplayTag Tag)
+{
+	if (GetOwner()->HasAuthority())
+	{
+		StatusTags.RemoveTag(Tag);
+	}
+}
+
 void ULSStatComponent::CalculateDamage(int32 RawDamage)
 {
-	// TODO: 추후 방어력 등 반영한 계산식으로 확장
-	const int32 FinalDamage = RawDamage;
+	const int32 FinalDamage = GetFinalDamage(RawDamage);
 
 	// 데미지 UI 이벤트 브로드캐스트 (호출한 머신=로컬 클라 기준)
 	if (UGameInstance* GI = GetOwner()->GetGameInstance())
@@ -154,4 +185,5 @@ void ULSStatComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME(ULSStatComponent, CurrentHealth);
 	DOREPLIFETIME(ULSStatComponent, MaxHealth);
 	DOREPLIFETIME(ULSStatComponent, AttackDamage);
+	DOREPLIFETIME(ULSStatComponent, StatusTags);
 }

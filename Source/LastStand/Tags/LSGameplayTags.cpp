@@ -54,4 +54,5 @@ namespace LSStateTags
 	UE_DEFINE_GAMEPLAY_TAG(State_Equipping, "State.Equipping");
 	UE_DEFINE_GAMEPLAY_TAG(State_Roping, "State.Roping");
 	UE_DEFINE_GAMEPLAY_TAG(State_Swinging, "State.Swinging");
+	UE_DEFINE_GAMEPLAY_TAG(State_Invincible, "State.Invincible");
 }

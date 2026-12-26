@@ -58,4 +58,7 @@ namespace LSStateTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Equipping);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Roping);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Swinging);
+
+	// 무적: 받는 데미지 0 (StatComponent의 StatusTags에서 사용)
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Invincible);
 }
