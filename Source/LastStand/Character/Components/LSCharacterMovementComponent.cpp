@@ -6,9 +6,11 @@
 #include "GameFramework/RootMotionSource.h"
 #include "Character/LSPlayerCharacter.h"
 #include "Character/Components/LSActionStateComponent.h"
+#include "Character/Components/LSStatComponent.h"
 #include "Tags/LSGameplayTags.h"
 #include "Character/Components/RootMotion/LSRootMotionSource.h"
 #include "Character/Components/LSRopeActionComponent.h"
+#include "TimerManager.h"
 
 namespace
 {
@@ -414,7 +416,27 @@ void ULSCharacterMovementComponent::PerformDash()
 			{
 				ActionState->CancelStatesFor(LSActionTags::Action_Dash);
 			}
+
+			// 대시 동안 무적. 루트모션 종료는 클라 이동 패킷에 의존하므로 서버 타이머로 해제
+			if (ULSStatComponent* Stat = Player->GetStatComponent())
+			{
+				Stat->AddStatusTag(LSStateTags::State_Invincible);
+				GetWorld()->GetTimerManager().SetTimer(
+					DashInvincibleTimerHandle, this, &ULSCharacterMovementComponent::EndDashInvincibility, DashDuration, false);
+			}
+
 			Player->MulticastRPCPlayDashMontage(GetDashDirectionType(Direction));
+		}
+	}
+}
+
+void ULSCharacterMovementComponent::EndDashInvincibility()
+{
+	if (ALSPlayerCharacter* Player = Cast<ALSPlayerCharacter>(CharacterOwner))
+	{
+		if (ULSStatComponent* Stat = Player->GetStatComponent())
+		{
+			Stat->RemoveStatusTag(LSStateTags::State_Invincible);
 		}
 	}
 }

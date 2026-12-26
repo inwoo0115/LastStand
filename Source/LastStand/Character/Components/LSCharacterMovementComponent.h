@@ -141,6 +141,9 @@ protected:
 
 	void PerformDash();
 
+	// 서버: 대시 무적 해제 (DashDuration 경과 시 타이머로 호출)
+	void EndDashInvincibility();
+
 	void PerformRopeJump();
 
 	// 서버: 자기 시점으로 착지점을 찾아 RopeJumpTarget/ArcHeight를 확정. 서버에서도 착지 타깃이 없으면 false
@@ -178,6 +181,9 @@ protected:
 
 	// 머신별 마지막 대시 시각 (쿨다운)
 	float LastDashTime = -1000.0f;
+
+	// 서버: 대시 무적 해제 타이머
+	FTimerHandle DashInvincibleTimerHandle;
 
 	UPROPERTY(EditAnywhere, Category = "Rope", meta = (ClampMin = "1.0"))
 	float RopeJumpSpeed = 1500.0f;
