@@ -77,3 +77,6 @@ DerivedDataCache/*
 Content/Fab/*
 # Claude Code
 .claude/
+
+# 외부 MCP 플러그인 (EngineWire, 로컬 전용)
+Plugins/MCPAutom*/
