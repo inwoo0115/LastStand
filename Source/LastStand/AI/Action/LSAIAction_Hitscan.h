@@ -17,6 +17,8 @@ class LASTSTAND_API ULSAIAction_Hitscan : public ULSAIActionBase
 public:
 	virtual void TickAction(float DeltaTime) override;
 
+	virtual bool GetAimLocation(FVector& OutLocation) const override;
+
 protected:
 	virtual bool OnActivate() override;
 
@@ -28,6 +30,9 @@ protected:
 
 	// 1회 발사 (PelletCount발)
 	void Fire();
+
+	// 조준점을 타깃 위치로 지연 추적
+	void UpdateAimLocation(float DeltaTime);
 
 	// 발사 간격(초)
 	UPROPERTY(EditAnywhere, Category = "Hitscan", meta = (ClampMin = "0.05"))
@@ -44,6 +49,10 @@ protected:
 	// 탄퍼짐 원뿔 반각(도)
 	UPROPERTY(EditAnywhere, Category = "Hitscan", meta = (ClampMin = "0.0", ClampMax = "90.0"))
 	float ConeHalfAngle = 5.0f;
+
+	// 조준점이 타깃을 따라가는 지연 시간(초). 이동 중 약 (속도 × 이 값)만큼 뒤를 조준. 0이면 즉시 추적
+	UPROPERTY(EditAnywhere, Category = "Hitscan", meta = (ClampMin = "0.0"))
+	float AimLagTime = 0.25f;
 
 	// 1회 발사당 탄 수 (1 = 단발, 여러 개 = 산탄)
 	UPROPERTY(EditAnywhere, Category = "Hitscan", meta = (ClampMin = "1"))
@@ -66,6 +75,9 @@ protected:
 
 	// 다음 발사 시각 (월드 시간)
 	float NextFireTime = 0.0f;
+
+	// 현재 조준점 (월드 좌표, 타깃을 지연 추적)
+	FVector AimLocation = FVector::ZeroVector;
 
 	// 타깃을 가지고 시작했는지 (시작 타깃 고정 — 무효화되면 발사 스킵)
 	bool bStartedWithTarget = false;

@@ -41,6 +41,9 @@ public:
 	// 애님 노티파이 스테이트의 히트 판정 구간 시작/끝 (서버)
 	virtual void OnHitWindow(FName WindowName, bool bBegin) {}
 
+	// 액션이 직접 조준 위치를 정하면 true (AI 컨트롤러가 타깃 대신 이 위치를 바라봄, 서버)
+	virtual bool GetAimLocation(FVector& OutLocation) const { return false; }
+
 	bool IsActive() const { return bIsActive; }
 
 	FGameplayTag GetActionTag() const { return ActionTag; }

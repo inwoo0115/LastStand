@@ -23,7 +23,12 @@ bool ULSAIAction_Hitscan::OnActivate()
 		StartMontage();
 	}
 
-	bStartedWithTarget = GetTargetActor() != nullptr;
+	const AActor* Target = GetTargetActor();
+	bStartedWithTarget = Target != nullptr;
+
+	// 시작 시점의 타깃 위치부터 추적
+	AimLocation = Target ? Target->GetActorLocation() : FVector::ZeroVector;
+
 	NextFireTime = World->GetTimeSeconds() + FirstFireDelay;
 
 	// 원거리 공격 중 플래그 (애님용, 클라 복제)
@@ -54,6 +59,8 @@ void ULSAIAction_Hitscan::TickAction(float DeltaTime)
 		return;
 	}
 
+	UpdateAimLocation(DeltaTime);
+
 	// 틱당 최대 1발 (프레임 드랍 시 몰아 쏘기 방지)
 	const float Now = World->GetTimeSeconds();
 	if (Now >= NextFireTime)
@@ -61,6 +68,30 @@ void ULSAIAction_Hitscan::TickAction(float DeltaTime)
 		Fire();
 		NextFireTime = Now + FireInterval;
 	}
+}
+
+void ULSAIAction_Hitscan::UpdateAimLocation(float DeltaTime)
+{
+	const AActor* Target = GetTargetActor();
+	if (!Target)
+	{
+		return;
+	}
+
+	// 지수 보간 → 서버 프레임레이트가 달라도 지연 시간이 거의 같음
+	const float Alpha = AimLagTime > 0.0f ? 1.0f - FMath::Exp(-DeltaTime / AimLagTime) : 1.0f;
+	AimLocation = FMath::Lerp(AimLocation, Target->GetActorLocation(), Alpha);
+}
+
+bool ULSAIAction_Hitscan::GetAimLocation(FVector& OutLocation) const
+{
+	if (!bIsActive || !GetTargetActor())
+	{
+		return false;
+	}
+
+	OutLocation = AimLocation;
+	return true;
 }
 
 void ULSAIAction_Hitscan::Fire()
@@ -79,9 +110,9 @@ void ULSAIAction_Hitscan::Fire()
 		return;
 	}
 
-	// 축: 발사 위치 → 타깃 중심 (타깃 없이 시작했으면 정면)
+	// 축: 발사 위치 → 지연 추적 중인 조준점 (타깃 없이 시작했으면 정면)
 	const FVector Start = OwnerCh->GetMesh()->GetSocketLocation(MuzzleSocket);
-	FVector Axis = Target ? (Target->GetActorLocation() - Start).GetSafeNormal() : FVector::ZeroVector;
+	FVector Axis = Target ? (AimLocation - Start).GetSafeNormal() : FVector::ZeroVector;
 	if (Axis.IsNearlyZero())
 	{
 		Axis = OwnerCh->GetActorForwardVector();

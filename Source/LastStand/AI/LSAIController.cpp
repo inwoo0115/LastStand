@@ -7,6 +7,8 @@
 #include "Components/StateTreeAIComponent.h"
 #include "StateTree.h"
 #include "AI/Components/LSAIPerceptionComponent.h"
+#include "AI/Components/LSAIActionComponent.h"
+#include "AI/Action/LSAIActionBase.h"
 #include "DataTable/LSDataSubsystem.h"
 #include "DataTable/LSEnemyData.h"
 #include "StateTreeReference.h"
@@ -43,6 +45,23 @@ void ALSAIController::Tick(float DeltaTime)
 				ClearFocus(EAIFocusPriority::Gameplay);
 			}
 		}
+	}
+}
+
+void ALSAIController::UpdateControlRotation(float DeltaTime, bool bUpdatePawn)
+{
+	// 기본: 포커스(타깃) 방향
+	Super::UpdateControlRotation(DeltaTime, bUpdatePawn);
+
+	// 실행 중인 액션이 조준점을 제공하면 그 위치를 바라봄 (총구 방향과 탄도 일치)
+	const APawn* MyPawn = GetPawn();
+	const ULSAIActionComponent* ActionComp = ULSAIActionComponent::FindActionComponent(this);
+	const ULSAIActionBase* Action = ActionComp ? ActionComp->GetCurrentAction() : nullptr;
+
+	FVector AimLocation;
+	if (MyPawn && Action && Action->GetAimLocation(AimLocation))
+	{
+		SetControlRotation((AimLocation - MyPawn->GetPawnViewLocation()).Rotation());
 	}
 }
 

@@ -19,6 +19,8 @@ public:
 
 	virtual void Tick(float DeltaTime) override;
 
+	virtual void UpdateControlRotation(float DeltaTime, bool bUpdatePawn = true) override;
+
 	class UStateTreeAIComponent* GetStateTreeComponent() const { return StateTreeComp; }
 
 protected:
