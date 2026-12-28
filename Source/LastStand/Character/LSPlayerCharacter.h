@@ -159,5 +159,8 @@ protected:
 
 	bool bIsAimActionActive = false;
 
+	// 공격 입력 유지 중 (소유 클라 로컬 전용). 유지하는 동안 조준 포즈를 풀지 않음
+	bool bIsAttackHeld = false;
+
 	void OnAimRemainTimeout();
 };

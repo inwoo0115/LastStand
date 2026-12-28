@@ -191,13 +191,16 @@ void ALSPlayerCharacter::Attack()
 		return;
 	}
 
+	// 발사 유지 중에는 조준 포즈 유지 → 이전 발사의 잔여 타이머 제거 (타이머는 Release에서 시작)
+	bIsAttackHeld = true;
+	GetWorldTimerManager().ClearTimer(AimRemainTimerHandle);
+
 	Equipments->LaunchEquipment();
 
 	if (!bIsAimActionActive)
 	{
 		bIsAim = true;
 		ServerRPCAim(true);
-		GetWorldTimerManager().SetTimer(AimRemainTimerHandle, this, &ALSPlayerCharacter::OnAimRemainTimeout, AimRemainTime, false);
 	}
 }
 
@@ -205,13 +208,27 @@ void ALSPlayerCharacter::Attack()
 void ALSPlayerCharacter::Release()
 {
 	Equipments->ReleaseEquipment();
+	bIsAttackHeld = false;
+
+	// 조준 입력이 없으면 발사 종료 시점부터 AimRemainTime 동안 조준 포즈 유지
+	if (!bIsAimActionActive)
+	{
+		GetWorldTimerManager().SetTimer(AimRemainTimerHandle, this, &ALSPlayerCharacter::OnAimRemainTimeout, AimRemainTime, false);
+	}
 }
 
 void ALSPlayerCharacter::AimRelease()
 {
 	Equipments->AimRelease();
-	bIsAim = false;
 	bIsAimActionActive = false;
+
+	// 발사 유지 중이면 줌만 풀고 조준 포즈는 유지 → 해제는 Release의 타이머가 처리
+	if (bIsAttackHeld)
+	{
+		return;
+	}
+
+	bIsAim = false;
 	ServerRPCAim(false);
 }
 
