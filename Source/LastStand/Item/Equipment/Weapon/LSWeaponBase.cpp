@@ -122,7 +122,10 @@ void ALSWeaponBase::ActivateEquipment()
 void ALSWeaponBase::DeActivateEquipment()
 {
 	Super::DeActivateEquipment();
-	
+
+	// 발사 유지 중 무기 교체 시 이전 무기의 연사 정지 (이후 Release는 새 포커스 무기로만 전달됨)
+	ReleaseWeapon();
+
 	if (WeaponMesh)
 	{
 		WeaponMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
