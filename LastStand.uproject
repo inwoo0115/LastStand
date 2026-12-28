@@ -14,6 +14,11 @@
 				"CoreUObject",
 				"DeveloperSettings"
 			]
+		},
+		{
+			"Name": "LastStandEditor",
+			"Type": "Editor",
+			"LoadingPhase": "Default"
 		}
 	],
 	"Plugins": [
@@ -50,6 +55,10 @@
 		},
 		{
 			"Name": "GameplayStateTree",
+			"Enabled": true
+		},
+		{
+			"Name": "PropertyBindingUtils",
 			"Enabled": true
 		}
 	]

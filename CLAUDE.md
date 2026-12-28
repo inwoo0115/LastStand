@@ -80,6 +80,11 @@
 - `AI/LSAIController.*`(StateTree 우선, 없으면 BehaviorTree 폴백. **몬스터별 서브트리**: `FEnemyData::SubtreeOverrides`(`AI.Subtree.*` 슬롯 → soft `UStateTree`)를 `ApplySubtreeOverrides`가 `SetStateTree`~`StartLogic` 사이에 `SetLinkedStateTreeOverrides`로 적용 — Base 트리의 Linked Asset 상태 Tag와 매칭. **테스트용** `Tick`에서 퍼셉션 타깃 `SetFocus`/`ClearFocus`), `AI/Components/LSAIPerceptionComponent`(서버 전용 캡슐 감지 + 데이터 드리븐 타깃 선정), `AI/StateTree/`(Combat Global Task).
 - `Animation/LSAnimInstance`(플레이어), `Animation/LSAIAnimInstance`(적: 컨트롤러 없으면 복제 컨트롤 회전 사용 → Yaw/Pitch 에임오프셋, `Axis`(액터 기준)·`ControlAxis`(컨트롤 Yaw 기준) 이동 방향, 턴 플래그).
 
+### StateTree 편집 도구 — `Source/LastStandEditor/` (Editor 모듈, 게임 빌드 제외)
+- `LSStateTreeEditCommands.cpp`: 에디터 콘솔 명령. `LS.StateTree.Dump <에셋 경로>` → `Saved/StateTree/<이름>.json`(읽기 전용). `LS.StateTree.Apply <파일.json> [-save]` → `Docs/StateTree/`의 JSON을 트리에 **병합**(복사본에 먼저 적용·컴파일, `-save` 없으면 검사만). 같은 종류 노드는 n번째끼리 짝지어 JSON에 있는 값만 변경, 삭제·순서 변경은 미지원. PIE 중이거나 트리 창이 열려 있으면 거부.
+- 바인딩 소스 표기: `Parameters.<이름>` 또는 `<Global Task 구조체 이름>.<속성>`. 노드 타입은 `F` 뺀 구조체 이름.
+- MCP 없이 실행: `UnrealEditor.exe <uproject> "-ExecCmds=명령1, 명령2, QUIT_EDITOR"` (`-nullrhi`는 Fab 탭 복원에서 크래시). 글로벌 Task가 있는 트리는 복제 시 엔진 ensure(`DuplicateIDs`)가 한 번 뜨며 무해.
+
 ### 데이터 / 인터페이스 / UI
 - `Settings/LSGameDataSettings`(UDeveloperSettings, soft DataTable refs) → `DataTable/LSDataSubsystem`(`FindItem/FindWeapon/FindEnemy`) → 행 구조체 `LSItemData`/`LSWeaponData`/`LSEnemyData`(모두 FTableRowBase).
 - `Interface/`: `LSStatComponentInterface`(GetStatComponent+ApplyDamage), `LSHitboxInterface`(GetHitboxComponents+GetHitboxMesh), `LSInventoryComponentInterface`, `LSInteractComponentInterface`, `LSInteractableInterface`(Interact/GetItemName/GetInstanceID).
