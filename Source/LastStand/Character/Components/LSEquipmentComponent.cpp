@@ -64,6 +64,13 @@ void ULSEquipmentComponent::EquipItemFromInventory(FName ItemName)
 		return;
 	}
 
+	// 보유 검증: 인벤토리에 없는 무기는 스폰하지 않음
+	if (IC->GetItemQuantity(ItemName) <= 0)
+	{
+		UE_LOG(LogTemp, Log, TEXT("ULSEquipmentComponent: Equip rejected, not owned: %s"), *ItemName.ToString());
+		return;
+	}
+
 	if (!OwnerCharacter->GetMesh()->DoesSocketExist(ID->SocketName))
 	{
 		UE_LOG(LogTemp, Log, TEXT("ULSEquipmentComponent: No avail socket"));
@@ -111,8 +118,8 @@ void ULSEquipmentComponent::EquipItemFromInventory(FName ItemName)
 		UnEquipItemFromInventory(EquipType);
 	}
 
-	// 인벤토리에서 제거
-	IC->AddDeltaToItem(ID->ItemName, -1);
+	// 인벤토리에서 제거 (보유 검증과 같은 키 사용)
+	IC->AddDeltaToItem(ItemName, -1);
 
 	// 배열과 map 갱신
 	Equipments.Add(EquipType, SpawnedActor);

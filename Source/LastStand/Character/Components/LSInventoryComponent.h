@@ -31,6 +31,9 @@ public:
 
 	const FInventoryItemInfoArray& GetInventoryItems() const;
 
+	// 보유 수량 (없으면 0)
+	int32 GetItemQuantity(const FName ItemInfoID) const;
+
 	// UI Delegate
 	FOnInventoryUpdated OnInventoryUpdated;
 
@@ -40,9 +43,6 @@ public:
 	// Server RPC
 	UFUNCTION(Server, Reliable)
 	void ServerRPCDropItemToWorld(FName ItemID, int32 Quantity);
-
-	UFUNCTION(Server, Reliable)
-	void ServerRPCAddItemToInventory(const FName ItemInfoID, const int32 Quantity);
 
 protected:
 	// RPC

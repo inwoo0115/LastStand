@@ -56,11 +56,16 @@ const FInventoryItemInfoArray& ULSInventoryComponent::GetInventoryItems() const
 	return InventoryItems;
 }
 
-
-void ULSInventoryComponent::ServerRPCAddItemToInventory_Implementation(const FName ItemInfoID, const int32 Quantity)
+int32 ULSInventoryComponent::GetItemQuantity(const FName ItemInfoID) const
 {
-	// 습득 경로를 단일화 (UI 갱신 + 게임플레이 델리게이트 브로드캐스트 공유)
-	AddItemToInventory(ItemInfoID, Quantity);
+	for (const FInventoryItemInfo& Item : InventoryItems.Items)
+	{
+		if (Item.ItemID == ItemInfoID)
+		{
+			return Item.Quantity;
+		}
+	}
+	return 0;
 }
 
 void ULSInventoryComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -79,6 +84,14 @@ void ULSInventoryComponent::OnInventoryItemChange()
 void ULSInventoryComponent::ServerRPCDropItemToWorld_Implementation(FName ItemID, int32 Quantity)
 {
 	UE_LOG(LogTemp, Log, TEXT("ServerRPCDropItemToWorld_Implementation"));
+
+	// 보유 수량 검증: 클라 화면이 복제보다 늦거나 값이 조작된 요청 거부
+	const int32 OwnedQuantity = GetItemQuantity(ItemID);
+	if (Quantity <= 0 || Quantity > OwnedQuantity)
+	{
+		UE_LOG(LogTemp, Log, TEXT("ULSInventoryComponent: Drop rejected %s (request %d, owned %d)"), *ItemID.ToString(), Quantity, OwnedQuantity);
+		return;
+	}
 
 	// Data 검색
 	const ULSDataSubsystem* Data = GetWorld()->GetGameInstance()->GetSubsystem<ULSDataSubsystem>();
