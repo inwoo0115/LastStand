@@ -1,11 +1,12 @@
 # BossMonster_Test 연결 표
 
-상태 골격과 상태 간 전이는 만들어져 있습니다. 아래의 Task, 조건, 점수(Consideration), 바인딩만 넣으면 됩니다.
+아래 1~5번 연결은 두 트리에 모두 적용돼 있습니다 (2026-12-28). 이 표는 확인과 수정용이며, 같은 내용이 `Docs/StateTree/*.json`에 있습니다. 직접 연결한 전역 설정과 Reposition 조건은 JSON에 없습니다. 플레이 테스트는 아직 하지 않았습니다.
 
 - 작업 폴더: `/Game/AI/BossMonster_Test`
 - 전투 트리: `StateTree/ST_BossTest_Combat`
 - 기본 트리: `StateTree/ST_BossTest_Base` (`ST_EnemyBaseTree` 복사본)
 - 표의 `CGT`는 LS Combat Global Task, `BC`는 LS Boss Context입니다.
+- 두 트리의 스키마는 Context Actor Class = `LSEnemyBase`, AI Controller Class = `LSAIController`로 같아야 합니다. 다르면 `SubtreeOverrides`가 전부 거부돼 보스가 등장 연출부터 멈춥니다.
 
 ## 1. ST_BossTest_Base (1곳)
 

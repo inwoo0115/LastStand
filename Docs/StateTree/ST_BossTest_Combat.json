@@ -1,0 +1,419 @@
+{
+  "Asset": "/Game/AI/BossMonster_Test/StateTree/ST_BossTest_Combat.ST_BossTest_Combat",
+  "States": [
+    {
+      "Name": "PreMoveDelay",
+      "Tasks": [
+        {
+          "Type": "StateTreeDelayTask",
+          "Properties": {
+            "Duration": 0.45,
+            "RandomDeviation": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "Name": "FindPosition",
+      "Tasks": [
+        {
+          "Type": "StateTreeRunEnvQueryTask",
+          "Properties": {
+            "QueryTemplate": "/Game/AI/BossMonster_Test/EQS/EQS_BossTest_ShootPosition.EQS_BossTest_ShootPosition",
+            "RunMode": "SingleResult"
+          },
+          "Bindings": {
+            "Result": "Parameters.MoveLocation"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "MoveToPosition",
+      "Tasks": [
+        {
+          "Type": "StateTreeMoveToTask",
+          "Properties": {
+            "AcceptableRadius": 80,
+            "bAllowStrafe": true,
+            "bTrackMovingGoal": false
+          },
+          "Bindings": {
+            "Destination": "Parameters.MoveLocation"
+          }
+        },
+        {
+          "Type": "LSStateTreeSetMoveSpeedTask",
+          "Properties": {
+            "MoveSpeed": 400,
+            "bRestoreOnExit": true
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Settle",
+      "Tasks": [
+        {
+          "Type": "StateTreeDelayTask",
+          "Properties": {
+            "Duration": 0.4,
+            "RandomDeviation": 0.1
+          }
+        }
+      ]
+    },
+    {
+      "Name": "BurstFire",
+      "Properties": {
+        "Weight": 1.0
+      },
+      "Considerations": [
+        {
+          "Type": "LSStateTreeActionScoreConsideration",
+          "Properties": {
+            "ActionTag": "AI.Action.Attack.Ranged",
+            "IdealMinRange": 800,
+            "IdealMaxRange": 2000,
+            "RangeFalloff": 800,
+            "RepeatMultiplier": 0.5
+          },
+          "Bindings": {
+            "TargetActor": "LSStateTreeCombatGlobalTask.TargetActor",
+            "LastActionTag": "LSStateTreeBossContextTask.LastActionTag"
+          }
+        }
+      ],
+      "Tasks": [
+        {
+          "Type": "LSStateTreeRunAIActionTask",
+          "Properties": {
+            "ActionTag": "AI.Action.Attack.Ranged"
+          },
+          "Bindings": {
+            "TargetActor": "LSStateTreeCombatGlobalTask.TargetActor"
+          }
+        },
+        {
+          "Type": "StateTreeDelayTask",
+          "Properties": {
+            "Duration": 2.5,
+            "RandomDeviation": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Melee",
+      "Properties": {
+        "Weight": 2.0
+      },
+      "Considerations": [
+        {
+          "Type": "LSStateTreeActionScoreConsideration",
+          "Properties": {
+            "ActionTag": "AI.Action.Attack.Melee",
+            "IdealMinRange": 0,
+            "IdealMaxRange": 450,
+            "RangeFalloff": 50,
+            "RepeatMultiplier": 0.25
+          },
+          "Bindings": {
+            "TargetActor": "LSStateTreeCombatGlobalTask.TargetActor",
+            "LastActionTag": "LSStateTreeBossContextTask.LastActionTag"
+          }
+        }
+      ],
+      "Tasks": [
+        {
+          "Type": "LSStateTreeRunAIActionTask",
+          "Properties": {
+            "ActionTag": "AI.Action.Attack.Melee"
+          },
+          "Bindings": {
+            "TargetActor": "LSStateTreeCombatGlobalTask.TargetActor"
+          }
+        },
+        {
+          "Type": "LSStateTreeFaceTargetTask",
+          "Properties": {
+            "TrackDuration": 1.2,
+            "TurnSpeed": 120
+          },
+          "Bindings": {
+            "TargetActor": "LSStateTreeCombatGlobalTask.TargetActor"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "KnockBack",
+      "Properties": {
+        "Weight": 1.5
+      },
+      "Considerations": [
+        {
+          "Type": "LSStateTreeActionScoreConsideration",
+          "Properties": {
+            "ActionTag": "AI.Action.Attack.KnockBack",
+            "IdealMinRange": 0,
+            "IdealMaxRange": 600,
+            "RangeFalloff": 100,
+            "RepeatMultiplier": 0
+          },
+          "Bindings": {
+            "TargetActor": "LSStateTreeCombatGlobalTask.TargetActor",
+            "LastActionTag": "LSStateTreeBossContextTask.LastActionTag"
+          }
+        }
+      ],
+      "Tasks": [
+        {
+          "Type": "LSStateTreeRunAIActionTask",
+          "Properties": {
+            "ActionTag": "AI.Action.Attack.KnockBack"
+          },
+          "Bindings": {
+            "TargetActor": "LSStateTreeCombatGlobalTask.TargetActor"
+          }
+        },
+        {
+          "Type": "LSStateTreeFaceTargetTask",
+          "Properties": {
+            "TrackDuration": 0.6,
+            "TurnSpeed": 120
+          },
+          "Bindings": {
+            "TargetActor": "LSStateTreeCombatGlobalTask.TargetActor"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "Missile",
+      "Properties": {
+        "Weight": 0.8
+      },
+      "Considerations": [
+        {
+          "Type": "LSStateTreeActionScoreConsideration",
+          "Properties": {
+            "ActionTag": "AI.Action.Attack.Skill",
+            "IdealMinRange": 1200,
+            "IdealMaxRange": 3000,
+            "RangeFalloff": 500,
+            "RepeatMultiplier": 0
+          },
+          "Bindings": {
+            "TargetActor": "LSStateTreeCombatGlobalTask.TargetActor",
+            "LastActionTag": "LSStateTreeBossContextTask.LastActionTag"
+          }
+        }
+      ],
+      "Tasks": [
+        {
+          "Type": "LSStateTreeRunAIActionTask",
+          "Properties": {
+            "ActionTag": "AI.Action.Attack.Skill"
+          },
+          "Bindings": {
+            "TargetActor": "LSStateTreeCombatGlobalTask.TargetActor"
+          }
+        },
+        {
+          "Type": "LSStateTreeFaceTargetTask",
+          "Properties": {
+            "TrackDuration": 1.0,
+            "TurnSpeed": 90
+          },
+          "Bindings": {
+            "TargetActor": "LSStateTreeCombatGlobalTask.TargetActor"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "JumpSlam",
+      "Properties": {
+        "Weight": 0.8
+      },
+      "EnterConditions": [
+        {
+          "Type": "StateTreeCompareIntCondition",
+          "Properties": {
+            "Operator": "GreaterOrEqual",
+            "Right": 1
+          },
+          "Bindings": {
+            "Left": "LSStateTreeCombatGlobalTask.CurrentPhase"
+          }
+        }
+      ],
+      "Considerations": [
+        {
+          "Type": "LSStateTreeActionScoreConsideration",
+          "Properties": {
+            "ActionTag": "AI.Action.Attack.JumpSlam",
+            "IdealMinRange": 1000,
+            "IdealMaxRange": 2500,
+            "RangeFalloff": 200,
+            "RepeatMultiplier": 0
+          },
+          "Bindings": {
+            "TargetActor": "LSStateTreeCombatGlobalTask.TargetActor",
+            "LastActionTag": "LSStateTreeBossContextTask.LastActionTag"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "JumpFindLanding",
+      "Tasks": [
+        {
+          "Type": "StateTreeRunEnvQueryTask",
+          "Properties": {
+            "QueryTemplate": "/Game/AI/BossMonster_Test/EQS/EQS_BossTest_JumpLanding.EQS_BossTest_JumpLanding",
+            "RunMode": "SingleResult"
+          },
+          "Bindings": {
+            "Result": "Parameters.JumpLocation"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "JumpLeap",
+      "Tasks": [
+        {
+          "Type": "LSStateTreeJumpToLocationTask",
+          "Properties": {
+            "ArcParam": 0.5,
+            "MaxDuration": 3
+          },
+          "Bindings": {
+            "TargetLocation": "Parameters.JumpLocation"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "JumpSlamHit",
+      "Tasks": [
+        {
+          "Type": "LSStateTreeRunAIActionTask",
+          "Properties": {
+            "ActionTag": "AI.Action.Attack.JumpSlam"
+          },
+          "Bindings": {
+            "TargetActor": "LSStateTreeCombatGlobalTask.TargetActor"
+          }
+        },
+        {
+          "Type": "LSStateTreeFaceTargetTask",
+          "Properties": {
+            "TrackDuration": 0.5,
+            "TurnSpeed": 120
+          },
+          "Bindings": {
+            "TargetActor": "LSStateTreeCombatGlobalTask.TargetActor"
+          }
+        }
+      ]
+    },
+    {
+      "Name": "WaitIdle",
+      "Properties": {
+        "Weight": 1.0
+      },
+      "Considerations": [
+        {
+          "Type": "StateTreeConstantConsideration",
+          "Properties": {
+            "Constant": 0.05
+          }
+        }
+      ],
+      "Tasks": [
+        {
+          "Type": "StateTreeDelayTask",
+          "Properties": {
+            "Duration": 0.5,
+            "RandomDeviation": 0.1
+          }
+        }
+      ]
+    },
+    {
+      "Name": "RecoverLight_P2",
+      "EnterConditions": [
+        {
+          "Type": "StateTreeCompareIntCondition",
+          "Properties": {
+            "Operator": "GreaterOrEqual",
+            "Right": 1
+          },
+          "Bindings": {
+            "Left": "LSStateTreeCombatGlobalTask.CurrentPhase"
+          }
+        }
+      ],
+      "Tasks": [
+        {
+          "Type": "StateTreeDelayTask",
+          "Properties": {
+            "Duration": 0.7,
+            "RandomDeviation": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "Name": "RecoverLight_P1",
+      "Tasks": [
+        {
+          "Type": "StateTreeDelayTask",
+          "Properties": {
+            "Duration": 0.9,
+            "RandomDeviation": 0.2
+          }
+        }
+      ]
+    },
+    {
+      "Name": "RecoverHeavy_P2",
+      "EnterConditions": [
+        {
+          "Type": "StateTreeCompareIntCondition",
+          "Properties": {
+            "Operator": "GreaterOrEqual",
+            "Right": 1
+          },
+          "Bindings": {
+            "Left": "LSStateTreeCombatGlobalTask.CurrentPhase"
+          }
+        }
+      ],
+      "Tasks": [
+        {
+          "Type": "StateTreeDelayTask",
+          "Properties": {
+            "Duration": 1.1,
+            "RandomDeviation": 0.2
+          }
+        }
+      ]
+    },
+    {
+      "Name": "RecoverHeavy_P1",
+      "Tasks": [
+        {
+          "Type": "StateTreeDelayTask",
+          "Properties": {
+            "Duration": 1.5,
+            "RandomDeviation": 0.3
+          }
+        }
+      ]
+    }
+  ]
+}

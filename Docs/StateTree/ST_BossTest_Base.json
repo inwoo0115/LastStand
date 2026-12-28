@@ -1,0 +1,16 @@
+{
+  "Asset": "/Game/AI/BossMonster_Test/StateTree/ST_BossTest_Base.ST_BossTest_Base",
+  "States": [
+    {
+      "Name": "PhaseChange",
+      "Tasks": [
+        {
+          "Type": "LSStateTreeStatusTagTask",
+          "Properties": {
+            "StatusTag": "State.Invincible"
+          }
+        }
+      ]
+    }
+  ]
+}
